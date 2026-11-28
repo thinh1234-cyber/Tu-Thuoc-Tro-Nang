@@ -1,39 +1,37 @@
 import './style.css';
-import { GOOGLE_FORM_URL } from './config.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 const title=document.querySelector('#status-title'), detail=document.querySelector('#status-detail');
-let state='idle', openDrawer=0, sceneApi=null;
-function renderState(heading, description){title.textContent=heading;detail.textContent=description; syncControls();}
-function syncControls(){const waiting=['reminder','wrong'].includes(state);document.querySelectorAll('[data-drawer]').forEach(button=>button.disabled=!waiting);document.querySelector('#overdue').disabled=!waiting;document.querySelector('#offline').disabled=state!=='overdue';}
-function reset(){state='idle';openDrawer=0;sceneApi?.update();renderState('Đang chờ','Bắt đầu để xem tủ nhắc đến cữ mẫu.');}
-document.querySelector('#start').addEventListener('click',()=>{state='reminder';openDrawer=0;sceneApi?.update();renderState('Đến cữ mẫu','Ngăn 2 đang được nhắc. Hãy thử mở một ngăn.');});
-document.querySelectorAll('[data-drawer]').forEach(button=>button.addEventListener('click',()=>{if(!['reminder','wrong'].includes(state)){renderState('Chưa có cữ đang nhắc','Hãy bắt đầu nhắc cữ trước khi mở ngăn.');return;}openDrawer=Number(button.dataset.drawer);state=openDrawer===2?'opened':'wrong';sceneApi?.update();if(state==='opened')renderState('Đã mở ngăn 2','Chỉ ghi nhận thao tác mở ngăn; không xác nhận đã uống.');else renderState('Ngăn chưa khớp','Đây không phải ngăn được nhắc. Hãy thử ngăn 2.');}));
-document.querySelector('#overdue').addEventListener('click',()=>{if(!['reminder','wrong'].includes(state)){renderState('Không có cữ đang chờ','Bắt đầu nhắc cữ để thử tình huống quá hạn.');return;}state='overdue';openDrawer=0;sceneApi?.update();renderState('Chưa ghi nhận mở ngăn','Đã quá thời gian chờ trong mô phỏng. Thông báo cho người thân chỉ là giả lập.');});
-document.querySelector('#offline').addEventListener('click',()=>{if(state!=='overdue'){renderState('Chưa đến bước gửi','Hãy bắt đầu nhắc cữ và tua đến quá hạn trước.');return;}state='offline';sceneApi?.update();renderState('Không gửi được (mô phỏng)','Mạng giả lập bị ngắt. Không có thông báo thực nào được gửi.');});
-document.querySelector('#reset').addEventListener('click',reset);
-syncControls();
+let state='explore', openDrawer=0, sceneApi=null;
+function message(t,d){title.textContent=t;detail.textContent=d;sync();}
+function sync(){document.querySelector('#overdue').disabled=!['reminder','wrong'].includes(state);document.querySelector('#offline').disabled=state!=='overdue';}
+function open(i){if(state==='reminder'||state==='wrong'){openDrawer=i;state=i===2?'opened':'wrong';message(state==='opened'?'Đã mở ngăn 2':'Ngăn chưa khớp',state==='opened'?'Chỉ ghi nhận thao tác mở ngăn; không xác nhận đã uống.':'Ngăn đang được nhắc là ngăn 2.');}else {openDrawer=openDrawer===i?0:i;message(openDrawer?`Đã mở ngăn ${i}`:`Đã đóng ngăn ${i}`,'Đang khám phá tự do. Chạm màn hình tủ để thử nhắc cữ mẫu.');}sceneApi?.update();}
+function start(){state='reminder';openDrawer=0;message('Đến cữ mẫu','Ngăn 2 đang sáng. Chạm trực tiếp vào ngăn để thử.');sceneApi?.update();}
+function reset(){state='explore';openDrawer=0;message('Sẵn sàng khám phá','Chạm vào một ngăn để mở hoặc đóng.');sceneApi?.update();}
+document.querySelectorAll('[data-drawer]').forEach(b=>b.addEventListener('click',()=>open(Number(b.dataset.drawer))));document.querySelector('#start').addEventListener('click',start);document.querySelector('#reset').addEventListener('click',reset);
+document.querySelector('#overdue').addEventListener('click',()=>{if(!['reminder','wrong'].includes(state))return;state='overdue';openDrawer=0;message('Chưa ghi nhận mở ngăn','Đã quá thời gian chờ trong mô phỏng; thông báo chỉ là giả lập.');sceneApi?.update();});
+document.querySelector('#offline').addEventListener('click',()=>{if(state!=='overdue')return;state='offline';message('Không gửi được (mô phỏng)','Mạng giả lập bị ngắt. Không có thông báo thực nào được gửi.');sceneApi?.update();});sync();
+const chapters=[['01 / 03','Một chiếc tủ,<br>ba ngăn theo cữ.','Người thân chuẩn bị từng ngăn trước. Bạn có thể xoay và chạm trực tiếp vào tủ để khám phá.'],['02 / 03','Một tín hiệu<br>đến đúng lúc.','Chạm vào màn hình trên tủ để thử cữ nhắc mẫu; ngăn 2 sẽ sáng lên.'],['03 / 03','Theo dõi thao tác,<br>giữ nguyên giới hạn.','Mở ngăn chỉ ghi nhận thao tác. Đây không phải bằng chứng người dùng đã uống thuốc.']];
+const observer=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){const i=Number(entry.target.dataset.chapter);document.querySelector('#chapter-number').textContent=chapters[i][0];document.querySelector('#chapter-title').innerHTML=chapters[i][1];document.querySelector('#chapter-text').textContent=chapters[i][2];document.querySelectorAll('.chapter-dots i').forEach((x,n)=>x.classList.toggle('active',n===i));}}},{rootMargin:'-40% 0px -40% 0px',threshold:0});document.querySelectorAll('[data-chapter]').forEach(x=>observer.observe(x));
 try {
- const url=new URL(GOOGLE_FORM_URL);if(!['docs.google.com','forms.gle'].includes(url.hostname)||url.protocol!=='https:')throw Error('Invalid form URL');
- const a=document.querySelector('#survey-link');a.href=url.href;a.hidden=false;document.querySelector('#survey-description').textContent='Mở biểu mẫu để chia sẻ ý kiến tự nguyện với nhóm.';
- if(url.hostname==='docs.google.com'&&/^\/forms\/d\/e\//.test(url.pathname)){url.searchParams.set('embedded','true');const frame=document.createElement('iframe');frame.src=url.href;frame.title='Biểu mẫu khảo sát trải nghiệm';frame.loading='lazy';document.querySelector('#survey-embed').append(frame);}
-} catch { /* Form is not configured yet. */ }
-try {
- const wrap=document.querySelector('#canvas-wrap');const scene=new THREE.Scene();scene.background=new THREE.Color('#edf5f3');
- const camera=new THREE.PerspectiveCamera(35,1,.1,100);camera.position.set(5.8,4.3,8.3);
- const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;wrap.prepend(renderer.domElement);
- const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=5;controls.maxDistance=15;controls.maxPolarAngle=Math.PI*.52;controls.target.set(0,1.7,0);
- scene.add(new THREE.HemisphereLight(0xffffff,0x98abb4,2.2));const sun=new THREE.DirectionalLight(0xffffff,2.5);sun.position.set(4,8,8);scene.add(sun);
- const mat=(color,roughness=.5)=>new THREE.MeshStandardMaterial({color,roughness});const white=mat('#e6eeee'),dark=mat('#233c58'),screen=mat('#a3d6de'),slot=mat('#f6f9f8'),teal=mat('#36c8bf');
- function cube(w,h,d,material,x,y,z,parent=scene){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);parent.add(m);return m;}
- const cabinet=new THREE.Group();scene.add(cabinet);cube(4.6,3.7,2.1,dark,0,2,0,cabinet);cube(4.4,3.5,.16,white,0,2,1.08,cabinet);cube(4.15,.83,.13,dark,0,3.35,1.2,cabinet);cube(1.7,.48,.08,screen,0,3.35,1.29,cabinet);
- const knob=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.14,32),mat('#e3efed'));knob.rotation.x=Math.PI/2;knob.position.set(1.65,3.35,1.34);cabinet.add(knob);
- const drawers=[],lights=[];for(let i=0;i<3;i++){const g=new THREE.Group();g.position.set(0,2.62-i*.82,1.22);cabinet.add(g);cube(4,.7,.28,slot,0,0,0,g);cube(.8,.09,.05,dark,0,.2,.16,g);const light=new THREE.Mesh(new THREE.SphereGeometry(.085,20,16),teal.clone());light.position.set(-1.7,0,.17);g.add(light);lights.push(light);drawers.push(g);}
- cube(.5,.15,.6,dark,-1.7,.08,0,cabinet);cube(.5,.15,.6,dark,1.7,.08,0,cabinet);
- const update=()=>{drawers.forEach((d,i)=>{d.position.z=openDrawer===i+1?1.62:1.22;lights[i].material.emissive.set(i===1&&['reminder','wrong','overdue','offline'].includes(state)?'#17a9a0':'#000000');lights[i].material.emissiveIntensity=1.5;});};
- function resize(){const w=wrap.clientWidth,h=wrap.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}new ResizeObserver(resize).observe(wrap);resize();
- let frame;function animate(){controls.update();renderer.render(scene,camera);frame=requestAnimationFrame(animate);}animate();window.addEventListener('pagehide',()=>cancelAnimationFrame(frame),{once:true});
- document.querySelector('#reset-view').addEventListener('click',()=>{camera.position.set(5.8,4.3,8.3);controls.target.set(0,1.7,0);controls.update();});
- document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{const angle=b.dataset.view==='left'?.25:-.25;const x=camera.position.x,z=camera.position.z;camera.position.x=x*Math.cos(angle)-z*Math.sin(angle);camera.position.z=x*Math.sin(angle)+z*Math.cos(angle);controls.update();}));sceneApi={update};update();
-} catch(error){console.error('3D unavailable:',error);document.querySelector('#fallback').hidden=false;document.querySelector('#reset-view').disabled=true;document.querySelectorAll('[data-view]').forEach(x=>x.disabled=true);}
+ const wrap=document.querySelector('#canvas-wrap');const scene=new THREE.Scene();
+ const camera=new THREE.PerspectiveCamera(35,1,.1,100);camera.position.set(6,4.1,9);
+ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;wrap.prepend(renderer.domElement);
+ const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.enablePan=false;controls.enableZoom=false;controls.minDistance=6;controls.maxDistance=14;controls.maxPolarAngle=Math.PI*.55;controls.target.set(0,1.9,0);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x718493,2.3));const sun=new THREE.DirectionalLight(0xffffff,3);sun.position.set(3,8,7);scene.add(sun);
+ const mat=(color,roughness=.5)=>new THREE.MeshStandardMaterial({color,roughness});const white=mat('#eaf0ed'),dark=mat('#223c58'),screen=mat('#a1dce0'),slot=mat('#f9fbf9'),teal=mat('#3cd6ce');
+ function box(w,h,d,material,x,y,z,parent=scene,r=.1){const m=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,4,r),material);m.position.set(x,y,z);parent.add(m);return m;}
+ const cabinet=new THREE.Group();scene.add(cabinet);box(4.6,3.7,2.1,dark,0,2,0,cabinet,.25);box(4.4,3.5,.22,white,0,2,1.08,cabinet,.2);box(4.1,.85,.17,dark,0,3.35,1.23,cabinet,.16);const screenMesh=box(1.8,.51,.09,screen,0,3.35,1.36,cabinet,.06);screenMesh.userData.action='start';
+ const knob=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.14,32),mat('#e3efed'));knob.rotation.x=Math.PI/2;knob.position.set(1.6,3.35,1.4);cabinet.add(knob);knob.userData.action='start';
+ const drawers=[],lights=[],targets=[screenMesh,knob];for(let i=0;i<3;i++){const g=new THREE.Group();g.position.set(0,2.63-i*.82,1.27);cabinet.add(g);const face=box(4,.7,.28,slot,0,0,0,g,.1);face.userData.drawer=i+1;targets.push(face);const handle=box(.8,.09,.05,dark,0,.2,.16,g,.03);handle.userData.drawer=i+1;targets.push(handle);const light=new THREE.Mesh(new THREE.SphereGeometry(.085,20,16),teal.clone());light.position.set(-1.7,0,.17);light.userData.drawer=i+1;targets.push(light);g.add(light);lights.push(light);drawers.push(g);}
+ box(.5,.15,.6,dark,-1.7,.08,0,cabinet,.06);box(.5,.15,.6,dark,1.7,.08,0,cabinet,.06);
+ const update=()=>{drawers.forEach((d,i)=>{d.userData.targetZ=openDrawer===i+1?1.72:1.27;lights[i].material.emissive.set(i===1&&['reminder','wrong','overdue','offline'].includes(state)?'#18c6bc':'#000000');lights[i].material.emissiveIntensity=2;});};
+ const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();let down=null;function hit(e){const rect=renderer.domElement.getBoundingClientRect();pointer.set(((e.clientX-rect.left)/rect.width)*2-1,-((e.clientY-rect.top)/rect.height)*2+1);ray.setFromCamera(pointer,camera);return ray.intersectObjects(targets)[0]?.object;}
+ renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};});renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>7){down=null;return;}const target=hit(e);if(target?.userData.drawer)open(target.userData.drawer);if(target?.userData.action==='start')start();down=null;});renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')renderer.domElement.style.cursor=hit(e)?'pointer':'grab';});
+ function resize(){const w=wrap.clientWidth,h=wrap.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}new ResizeObserver(resize).observe(wrap);resize();
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function scrollReveal(){const box=document.querySelector('.experience').getBoundingClientRect();const progress=Math.max(0,Math.min(1,-box.top/(window.innerHeight*.65)));renderer.domElement.style.opacity=String(reduced?1:.45+progress*.55);renderer.domElement.style.transform=reduced?'none':`scale(${.88+progress*.12})`; }
+ window.addEventListener('scroll',scrollReveal,{passive:true});scrollReveal();let frame;function animate(){controls.update();drawers.forEach(d=>{const target=d.userData.targetZ??1.27;d.position.z=reduced?target:THREE.MathUtils.lerp(d.position.z,target,.12)});renderer.render(scene,camera);frame=requestAnimationFrame(animate);}animate();window.addEventListener('pagehide',()=>cancelAnimationFrame(frame),{once:true});
+ document.querySelector('#reset-view').addEventListener('click',()=>{camera.position.set(6,4.1,9);controls.target.set(0,1.9,0);controls.update();});document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{const a=b.dataset.view==='left'?.25:-.25;const x=camera.position.x,z=camera.position.z;camera.position.x=x*Math.cos(a)-z*Math.sin(a);camera.position.z=x*Math.sin(a)+z*Math.cos(a);controls.update();}));sceneApi={update};update();
+} catch(error){console.error('3D unavailable:',error);document.querySelector('#fallback').hidden=false;document.querySelector('#reset-view').disabled=true;document.querySelectorAll('[data-view]').forEach(x=>x.disabled=true);document.querySelector('details').open=true;}

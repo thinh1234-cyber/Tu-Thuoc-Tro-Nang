@@ -1,2 +1,2 @@
-﻿// Paste the public Google Forms responder URL here. Leave empty until the form exists.
-export const GOOGLE_FORM_URL = '';
+﻿// Public responder URL supplied by the project team.
+export const GOOGLE_FORM_URL = 'https://forms.gle/1BHgMcELq83Tbtrt6';

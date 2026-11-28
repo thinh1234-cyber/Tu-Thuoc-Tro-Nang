@@ -1,17 +1,17 @@
-# Web mô phỏng tủ thuốc trợ năng mini
+﻿# Web mô phỏng tủ thuốc trợ năng mini
 
 ## Chạy local
 
-Cần Node.js tương thích Vite 7. Trong thư mục `web-demo`, chạy `npm install`, sau đó `npm run dev`, mở URL được in trong terminal. Build bằng `npm run build`; thư mục `dist` là website tĩnh với đường dẫn asset tương đối cho GitHub Pages. Để xem bản build, chạy `npm run preview`.
+Cần Node.js 22 trở lên. Chạy `npm install`, tiếp theo `npm run dev`; mở URL do Vite in ra. Build bằng `npm run build`, xem bản build bằng `npm run preview`.
 
 ## Khảo sát
 
-Tạo Google Form theo `HUONG_DAN_GOOGLE_FORM.md`, lấy link trả lời công khai và điền vào `GOOGLE_FORM_URL` trong `src/config.js`. Link `docs.google.com/forms/d/e/.../viewform` sẽ được nhúng và có nút mở tab mới. Link rút gọn `forms.gle` sẽ hiển thị nút mở tab mới. Build lại sau khi sửa. Trang mặc định không gửi hoặc lưu câu trả lời.
+Google Form của nhóm được nhúng trong trang và có nút mở riêng: https://forms.gle/1BHgMcELq83Tbtrt6. Trang không tự lưu câu trả lời; quyền truy cập và thu thập thông tin tùy cài đặt của biểu mẫu.
 
 ## GitHub Pages
 
-Đẩy source vào repository của nhóm. Dùng GitHub Actions build bằng `npm ci` và `npm run build`, sau đó xuất bản `dist`. Với tính năng deploy từ branch, xuất bản nội dung `dist` đã build theo cơ chế của repository. Không commit `node_modules`. Kiểm tra URL thật và reload dưới `/ten-repository/` trước khi tạo QR; đường dẫn asset được build tương đối. Chưa có repository và chưa triển khai.
+Mã nguồn được đưa lên repository. Workflow GitHub Actions build và triển khai thư mục `dist`; trong Settings → Pages chọn Source là GitHub Actions. Asset dùng đường dẫn tương đối để chạy dưới đường dẫn repository. Chỉ tạo QR sau khi kiểm tra URL đã hoạt động.
 
 ## Giới hạn
 
-Khối tủ được dựng trực tiếp bằng Three.js, là mô hình demo và không phải bản vẽ cơ khí. Mở ngăn chỉ là sự kiện mô phỏng, không chứng minh đã uống. Không gửi tin thực, không tích hợp phần cứng. Google Form chưa được tạo hoặc kết nối.
+Mô hình tủ được dựng bằng Three.js để minh họa, không phải bản vẽ cơ khí hay thiết bị y tế. Mở ngăn chỉ là sự kiện mô phỏng và không chứng minh đã uống. Không có thông báo hay kết nối phần cứng thực.
