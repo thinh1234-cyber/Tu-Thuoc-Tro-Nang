@@ -1,4 +1,4 @@
-﻿import './style.css';
+import './style.css';
 import { createCabinetModel } from './cabinet-model.js';
 const title=document.querySelector('#status-title'), detail=document.querySelector('#status-detail');
 let state='explore', openDrawer=0, soundEnabled=false, sceneApi=null;
@@ -12,14 +12,16 @@ function reset(){state='explore';openDrawer=0;message('Sẵn sàng khám phá','
 document.querySelectorAll('[data-drawer]').forEach(b=>b.addEventListener('click',()=>open(Number(b.dataset.drawer))));document.querySelector('#start').addEventListener('click',start);document.querySelector('#reset').addEventListener('click',reset);document.querySelector('#speaker-toggle').addEventListener('click',toggleSound);
 document.querySelector('#overdue').addEventListener('click',()=>{if(!['reminder','wrong'].includes(state))return;state='overdue';openDrawer=0;message('Chưa ghi nhận mở ngăn','Đã quá thời gian chờ trong mô phỏng; thông báo chỉ là giả lập.');updateModel();});
 document.querySelector('#offline').addEventListener('click',()=>{if(state!=='overdue')return;state='offline';message('Không gửi được (mô phỏng)','Mạng giả lập bị ngắt. Không có thông báo thực nào được gửi.');updateModel();});sync();
-const chapters=[['01 / 03','Một chiếc tủ,<br>ba ngăn theo cữ.','Người thân chuẩn bị từng ngăn trước. Bạn có thể xoay và chạm trực tiếp vào tủ để khám phá.'],['02 / 03','Một tín hiệu<br>đến đúng lúc.','Chạm màn hình tủ để thử nhắc cữ mẫu; chạm loa để bật âm thanh mô phỏng.'],['03 / 03','Theo dõi thao tác,<br>giữ nguyên giới hạn.','Mở ngăn chỉ ghi nhận thao tác. Đây không phải bằng chứng người dùng đã uống thuốc.']];
-const observer=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){const i=Number(entry.target.dataset.chapter);document.querySelector('#chapter-number').textContent=chapters[i][0];document.querySelector('#chapter-title').innerHTML=chapters[i][1];document.querySelector('#chapter-text').textContent=chapters[i][2];document.querySelectorAll('.chapter-dots i').forEach((x,n)=>x.classList.toggle('active',n===i));}}},{rootMargin:'-40% 0px -40% 0px',threshold:0});document.querySelectorAll('[data-chapter]').forEach(x=>observer.observe(x));
 try {
  const wrap=document.querySelector('#canvas-wrap');
- sceneApi=createCabinetModel(wrap,{onDrawer:open,onStart:start,onSpeaker:toggleSound});updateModel();
- const canvas=wrap.querySelector('canvas');const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- function scrollReveal(){const box=document.querySelector('.experience').getBoundingClientRect();const progress=Math.max(0,Math.min(1,-box.top/(window.innerHeight*.65)));canvas.style.opacity=String(reduced?1:.45+progress*.55);canvas.style.transform=reduced?'none':`scale(${.88+progress*.12})`;}
- window.addEventListener('scroll',scrollReveal,{passive:true});scrollReveal();
+ sceneApi=createCabinetModel(wrap,{onDrawer:open,onStart:start,onSpeaker:toggleSound,onModeChange:focused=>{
+ document.querySelector('#scene-hotspot').hidden=focused;document.querySelector('#enter-cabinet').hidden=focused;document.querySelector('#back-room').hidden=!focused;
+ document.querySelector('.stage').classList.toggle('focused',focused);
+ document.querySelector('#scene-hint').textContent=focused?'Chạm ngăn, màn hình hoặc loa trên tủ.':'Chạm vào tủ thuốc trên bàn để khám phá.';
+ if(focused)message('Đã chọn tủ thuốc','Chạm ngăn, màn hình hoặc loa để trải nghiệm.');else message('Sẵn sàng khám phá','Chọn tủ thuốc để bắt đầu.');
+ }});updateModel();
+ document.querySelector('#enter-cabinet').addEventListener('click',()=>sceneApi.enter());document.querySelector('#scene-hotspot').addEventListener('click',()=>sceneApi.enter());
+ document.querySelector('#back-room').addEventListener('click',()=>sceneApi.exit());
  document.querySelector('#reset-view').addEventListener('click',()=>sceneApi.resetView());document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>sceneApi.rotate(b.dataset.view)));
- window.addEventListener('pagehide',()=>{window.removeEventListener('scroll',scrollReveal);sceneApi?.dispose();},{once:true});
-} catch(error){console.error('3D unavailable:',error);document.querySelector('#fallback').hidden=false;document.querySelector('#reset-view').disabled=true;document.querySelectorAll('[data-view]').forEach(x=>x.disabled=true);document.querySelector('details').open=true;}
+ window.addEventListener('pagehide',event=>{if(!event.persisted)sceneApi?.dispose();},{once:true});
+} catch(error){console.error('3D unavailable:',error);document.querySelector('#fallback').hidden=false;document.querySelector('#reset-view').disabled=true;document.querySelectorAll('[data-view]').forEach(x=>x.disabled=true);document.querySelector('details').open=true;document.querySelector('#enter-cabinet').hidden=true;document.querySelector('#scene-hotspot').hidden=true;}

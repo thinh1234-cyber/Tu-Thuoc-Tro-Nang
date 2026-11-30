@@ -1,12 +1,18 @@
-﻿import * as THREE from 'three';
+import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { createRoom } from './room-scene.js';
 
 /** A self-contained visual model. The host owns application state and accessible controls. */
-export function createCabinetModel(container, { onDrawer = () => {}, onStart = () => {}, onSpeaker = () => {} } = {}) {
+export function createCabinetModel(container, { onDrawer = () => {}, onStart = () => {}, onSpeaker = () => {}, onModeChange = () => {} } = {}) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(33, 1, 0.1, 100);
-  const initialCamera = new THREE.Vector3(6.4, 4.7, 9.8);
+  const closeCamera = new THREE.Vector3(6.4, 4.7, 9.8);
+  const roomCamera = new THREE.Vector3(12, 9, 25);
+  const initialCamera = roomCamera.clone();
+  const roomTarget = new THREE.Vector3(-2.3, 2.3, 0);
+  const closeTarget = new THREE.Vector3(0, 2.1, 0);
+  let focusMode = false, cameraMoving = false;
   camera.position.copy(initialCamera);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -18,7 +24,9 @@ export function createCabinetModel(container, { onDrawer = () => {}, onStart = (
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.enablePan = false; controls.enableZoom = false;
   controls.minPolarAngle = Math.PI * 0.17; controls.maxPolarAngle = Math.PI * 0.53;
-  controls.target.set(0, 2.1, 0);
+  controls.target.copy(roomTarget);
+  controls.enabled = false;
+  const room = createRoom(THREE); scene.add(room);
   scene.add(new THREE.HemisphereLight(0xe8ffff, 0x293f59, 2.1));
   const key = new THREE.DirectionalLight(0xffffff, 3.1); key.position.set(4, 8, 9); scene.add(key);
   const fill = new THREE.DirectionalLight(0x88d8df, 1.4); fill.position.set(-6, 3, 5); scene.add(fill);
@@ -39,7 +47,7 @@ export function createCabinetModel(container, { onDrawer = () => {}, onStart = (
     if (action) { mesh.userData.action = action; targets.push(mesh); } return mesh;
   }
   // Layered cabinet enclosure: front lip, dark inner frame, and display panel.
-  box(cabinet,[4.9,4.25,2.32],[0,2.3,0],navy,.30);
+  box(cabinet,[4.9,4.25,2.32],[0,2.3,0],navy,.30,'cabinet');
   box(cabinet,[4.76,4.14,.32],[0,2.3,1.12],shell,.26);
   box(cabinet,[4.4,3.00,.16],[0,1.90,1.31],inset,.18);
   box(cabinet,[4.36,1.0,.18],[0,3.77,1.33],navy,.17);
@@ -119,20 +127,24 @@ export function createCabinetModel(container, { onDrawer = () => {}, onStart = (
   const ray=new THREE.Raycaster(), pointer=new THREE.Vector2(); let down=null;
   function hit(e){const rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-((e.clientY-rect.top)/rect.height)*2+1);ray.setFromCamera(pointer,camera);return ray.intersectObjects(targets)[0]?.object;}
   function onDown(e){down={x:e.clientX,y:e.clientY};}
-  function onUp(e){if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>7){down=null;return;}const action=hit(e)?.userData.action;down=null;if(!action)return;if(action.startsWith('drawer:'))onDrawer(Number(action.split(':')[1]));else if(action==='speaker')onSpeaker();else if(action==='start')onStart();}
+  function onUp(e){if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>7){down=null;return;}const action=hit(e)?.userData.action;down=null;if(!action)return;if(!focusMode){setFocus(true);return;}if(action.startsWith('drawer:'))onDrawer(Number(action.split(':')[1]));else if(action==='speaker')onSpeaker();else if(action==='start')onStart();}
   function onMove(e){if(e.pointerType==='mouse')renderer.domElement.style.cursor=hit(e)?'pointer':'grab';}
   renderer.domElement.addEventListener('pointerdown',onDown);renderer.domElement.addEventListener('pointerup',onUp);renderer.domElement.addEventListener('pointermove',onMove);
-  function resize(){const w=container.clientWidth,h=container.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+  function resize(){const w=container.clientWidth,h=container.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w/h<0.9?62:33;camera.updateProjectionMatrix();}
   const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(container);resize();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;let frame=0,visible=true;const clock=new THREE.Clock();
-  function draw(){frame=requestAnimationFrame(draw);if(!visible)return;const time=clock.getElapsedTime();controls.update();
+  const roomMaterials=[];room.traverse(o=>{if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if(m&&!roomMaterials.includes(m)){m.transparent=true;roomMaterials.push(m);}});}});
+  function setFocus(value){focusMode=value;cameraMoving=true;controls.enabled=false;onModeChange(value);}
+
+  function draw(){frame=requestAnimationFrame(draw);if(!visible)return;const time=clock.getElapsedTime();if(cameraMoving){const dest=focusMode?closeCamera:roomCamera;const target=focusMode?closeTarget:roomTarget;camera.position.lerp(dest,reduced?1:.075);controls.target.lerp(target,reduced?1:.075);if(camera.position.distanceTo(dest)<.03&&controls.target.distanceTo(target)<.03){camera.position.copy(dest);controls.target.copy(target);cameraMoving=false;controls.enabled=focusMode;}}controls.update();
+    roomMaterials.forEach(m=>{const dest=focusMode?.20:1;m.opacity=reduced?dest:THREE.MathUtils.lerp(m.opacity,dest,.075);m.depthWrite=m.opacity>.98;});
     drawers.forEach((drawer,i)=>{const target=modelState.openDrawer===i+1?2.65:1.37;drawer.position.z=reduced?target:THREE.MathUtils.lerp(drawer.position.z,target,.11);
       const active=i===1&&['reminder','wrong','overdue','offline'].includes(modelState.state);const pulse=active?(reduced?1:.7+.3*Math.sin(time*4)):0;
       lampMaterials[i].emissive.set(active?'#3dfff0':'#125c58');lampMaterials[i].emissiveIntensity=active?1.4+pulse*2:.08;lampHalos[i].opacity=active?.35+pulse*.4:.04;});
     speakerRingMat.opacity=modelState.soundEnabled?.75:.15;renderer.render(scene,camera);}
   const visibility=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;},{threshold:0});visibility.observe(container);draw();
-  return { updateState, playTone,
-    resetView(){camera.position.copy(initialCamera);controls.target.set(0,2.1,0);controls.update();},
+  return { updateState, playTone, enter(){setFocus(true);}, exit(){setFocus(false);},
+    resetView(){setFocus(focusMode);},
     rotate(direction){const offset=camera.position.clone().sub(controls.target);offset.applyAxisAngle(new THREE.Vector3(0,1,0),direction==='left'?.25:-.25);camera.position.copy(controls.target).add(offset);controls.update();},
     dispose(){cancelAnimationFrame(frame);visibility.disconnect();resizeObserver.disconnect();controls.dispose();renderer.dispose();screenTexture.dispose();numberCanvases.forEach(t=>t.dispose());audioContext?.close();renderer.domElement.remove();}
   };
