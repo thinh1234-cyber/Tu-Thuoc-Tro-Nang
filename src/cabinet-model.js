@@ -4,14 +4,14 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { createRoom } from './room-scene.js';
 
 /** A self-contained visual model. The host owns application state and accessible controls. */
-export function createCabinetModel(container, { onDrawer = () => {}, onStart = () => {}, onSpeaker = () => {}, onModeChange = () => {} } = {}) {
+export function createCabinetModel(container, { onDrawer = () => {}, onStart = () => {}, onSpeaker = () => {}, onModeChange = () => {}, onHotspotMove = () => {} } = {}) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(33, 1, 0.1, 100);
-  const closeCamera = new THREE.Vector3(6.4, 4.7, 9.8);
+  const closeCamera = new THREE.Vector3(5.7, 4.8, 3.65);
   const roomCamera = new THREE.Vector3(12, 9, 25);
   const initialCamera = roomCamera.clone();
   const roomTarget = new THREE.Vector3(-2.3, 2.3, 0);
-  const closeTarget = new THREE.Vector3(0, 2.1, 0);
+  const closeTarget = new THREE.Vector3(.9, 2.475, -3.7);
   let focusMode = false, cameraMoving = false;
   camera.position.copy(initialCamera);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -25,7 +25,8 @@ export function createCabinetModel(container, { onDrawer = () => {}, onStart = (
   controls.enableDamping = true; controls.enablePan = false; controls.enableZoom = false;
   controls.minPolarAngle = Math.PI * 0.17; controls.maxPolarAngle = Math.PI * 0.53;
   controls.target.copy(roomTarget);
-  controls.enabled = false;
+  controls.enabled = true;
+  controls.minAzimuthAngle = -0.6; controls.maxAzimuthAngle = 1.0;
   const room = createRoom(THREE); scene.add(room);
   scene.add(new THREE.HemisphereLight(0xe8ffff, 0x293f59, 2.1));
   const key = new THREE.DirectionalLight(0xffffff, 3.1); key.position.set(4, 8, 9); scene.add(key);
@@ -35,7 +36,7 @@ export function createCabinetModel(container, { onDrawer = () => {}, onStart = (
   const material = (color, roughness = .45, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
   const shell = material('#e6eef0', .3), edge = material('#bacbd1', .38), navy = material('#243e58', .42), inset = material('#102a3b', .55);
   const drawerWhite = material('#f7fbf9', .32), inner = material('#cbdedc', .46), dark = material('#34525f', .4), silver = material('#a9bfc1', .3, .5);
-  const cabinet = new THREE.Group(); scene.add(cabinet);
+  const cabinet = new THREE.Group(); cabinet.scale.setScalar(.75); cabinet.position.set(.9,.9,-3.7); scene.add(cabinet);
   const targets = [];
   function box(parent, size, pos, mat, radius = .08, action = null) {
     const mesh = new THREE.Mesh(new RoundedBoxGeometry(...size, 4, radius), mat);
@@ -136,12 +137,13 @@ export function createCabinetModel(container, { onDrawer = () => {}, onStart = (
   const roomMaterials=[];room.traverse(o=>{if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if(m&&!roomMaterials.includes(m)){m.transparent=true;roomMaterials.push(m);}});}});
   function setFocus(value){focusMode=value;cameraMoving=true;controls.enabled=false;onModeChange(value);}
 
-  function draw(){frame=requestAnimationFrame(draw);if(!visible)return;const time=clock.getElapsedTime();if(cameraMoving){const dest=focusMode?closeCamera:roomCamera;const target=focusMode?closeTarget:roomTarget;camera.position.lerp(dest,reduced?1:.075);controls.target.lerp(target,reduced?1:.075);if(camera.position.distanceTo(dest)<.03&&controls.target.distanceTo(target)<.03){camera.position.copy(dest);controls.target.copy(target);cameraMoving=false;controls.enabled=focusMode;}}controls.update();
+  function draw(){frame=requestAnimationFrame(draw);if(!visible)return;const time=clock.getElapsedTime();if(cameraMoving){const dest=focusMode?closeCamera:roomCamera;const target=focusMode?closeTarget:roomTarget;camera.position.lerp(dest,reduced?1:.075);controls.target.lerp(target,reduced?1:.075);if(camera.position.distanceTo(dest)<.03&&controls.target.distanceTo(target)<.03){camera.position.copy(dest);controls.target.copy(target);cameraMoving=false;controls.enabled=true;}}controls.update();
     roomMaterials.forEach(m=>{const dest=focusMode?.20:1;m.opacity=reduced?dest:THREE.MathUtils.lerp(m.opacity,dest,.075);m.depthWrite=m.opacity>.98;});
     drawers.forEach((drawer,i)=>{const target=modelState.openDrawer===i+1?2.65:1.37;drawer.position.z=reduced?target:THREE.MathUtils.lerp(drawer.position.z,target,.11);
       const active=i===1&&['reminder','wrong','overdue','offline'].includes(modelState.state);const pulse=active?(reduced?1:.7+.3*Math.sin(time*4)):0;
       lampMaterials[i].emissive.set(active?'#3dfff0':'#125c58');lampMaterials[i].emissiveIntensity=active?1.4+pulse*2:.08;lampHalos[i].opacity=active?.35+pulse*.4:.04;});
-    speakerRingMat.opacity=modelState.soundEnabled?.75:.15;renderer.render(scene,camera);}
+    speakerRingMat.opacity=modelState.soundEnabled?.75:.15;renderer.render(scene,camera);
+    if(!focusMode){const point=cabinet.localToWorld(new THREE.Vector3(0,4.4,1.2)).project(camera);onHotspotMove({x:(point.x+1)*50,y:(1-point.y)*50,visible:point.z<1&&Math.abs(point.x)<.96&&Math.abs(point.y)<.94});}}
   const visibility=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;},{threshold:0});visibility.observe(container);draw();
   return { updateState, playTone, enter(){setFocus(true);}, exit(){setFocus(false);},
     resetView(){setFocus(focusMode);},

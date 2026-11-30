@@ -14,10 +14,10 @@ document.querySelector('#overdue').addEventListener('click',()=>{if(!['reminder'
 document.querySelector('#offline').addEventListener('click',()=>{if(state!=='overdue')return;state='offline';message('Không gửi được (mô phỏng)','Mạng giả lập bị ngắt. Không có thông báo thực nào được gửi.');updateModel();});sync();
 try {
  const wrap=document.querySelector('#canvas-wrap');
- sceneApi=createCabinetModel(wrap,{onDrawer:open,onStart:start,onSpeaker:toggleSound,onModeChange:focused=>{
+ sceneApi=createCabinetModel(wrap,{onDrawer:open,onStart:start,onSpeaker:toggleSound,onHotspotMove:point=>{const hint=document.querySelector('#scene-hotspot');hint.style.left=`${point.x}%`;hint.style.top=`${point.y}%`;hint.style.visibility=point.visible?'visible':'hidden';},onModeChange:focused=>{
  document.querySelector('#scene-hotspot').hidden=focused;document.querySelector('#enter-cabinet').hidden=focused;document.querySelector('#back-room').hidden=!focused;
  document.querySelector('.stage').classList.toggle('focused',focused);
- document.querySelector('#scene-hint').textContent=focused?'Chạm ngăn, màn hình hoặc loa trên tủ.':'Chạm vào tủ thuốc trên bàn để khám phá.';
+ document.querySelector('#scene-hint').textContent=focused?'Chạm ngăn, màn hình hoặc loa trên tủ.':'Kéo để xoay phòng, chạm tủ thuốc trên tường để khám phá.';
  if(focused)message('Đã chọn tủ thuốc','Chạm ngăn, màn hình hoặc loa để trải nghiệm.');else message('Sẵn sàng khám phá','Chọn tủ thuốc để bắt đầu.');
  }});updateModel();
  document.querySelector('#enter-cabinet').addEventListener('click',()=>sceneApi.enter());document.querySelector('#scene-hotspot').addEventListener('click',()=>sceneApi.enter());
@@ -25,3 +25,5 @@ try {
  document.querySelector('#reset-view').addEventListener('click',()=>sceneApi.resetView());document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>sceneApi.rotate(b.dataset.view)));
  window.addEventListener('pagehide',event=>{if(!event.persisted)sceneApi?.dispose();},{once:true});
 } catch(error){console.error('3D unavailable:',error);document.querySelector('#fallback').hidden=false;document.querySelector('#reset-view').disabled=true;document.querySelectorAll('[data-view]').forEach(x=>x.disabled=true);document.querySelector('details').open=true;document.querySelector('#enter-cabinet').hidden=true;document.querySelector('#scene-hotspot').hidden=true;}
+const revealObserver=new IntersectionObserver(entries=>{entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('revealed');revealObserver.unobserve(entry.target);}});},{threshold:.15});
+document.querySelectorAll('.principle-intro, .steps article, .survey-copy, .survey-panel').forEach(element=>revealObserver.observe(element));
