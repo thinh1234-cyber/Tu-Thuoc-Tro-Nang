@@ -102,11 +102,11 @@ export function createCabinetModel(container, { onDrawer = () => {}, onStart = (
   let modelState={state:'explore',openDrawer:0,soundEnabled:false};
   function drawScreen() {
     const ctx=screenContext;ctx.fillStyle='#d4f0e9';ctx.fillRect(0,0,1024,256);
-    ctx.fillStyle='#1c5260';ctx.font='700 41px Segoe UI, sans-serif';ctx.fillText('TỦ TRỢ NĂNG',42,65);
-    ctx.font='600 62px Segoe UI, sans-serif';
+    ctx.fillStyle='#1c5260';ctx.font='700 52px Segoe UI, sans-serif';ctx.fillText('TỦ TRỢ NĂNG',42,65);
+    ctx.font='600 76px Segoe UI, sans-serif';
     const lines={explore:'CHẠM ĐỂ NHẮC',reminder:'NHẮC NGĂN 2',wrong:'CHỌN NGĂN 2',opened:'ĐÃ MỞ NGĂN 2',overdue:'CHƯA MỞ NGĂN',offline:'MẤT KẾT NỐI'};
     ctx.fillText(lines[modelState.state] || lines.explore,42,146);
-    ctx.font='400 30px Segoe UI, sans-serif';ctx.fillText(modelState.soundEnabled?'ÂM THANH: BẬT':'ÂM THANH: TẮT',42,210);
+    ctx.font='400 40px Segoe UI, sans-serif';ctx.fillText(modelState.soundEnabled?'ÂM THANH: BẬT':'ÂM THANH: TẮT',42,210);
     screenTexture.needsUpdate=true;
   }
   function updateState(next){modelState={...modelState,...next};drawScreen();}
